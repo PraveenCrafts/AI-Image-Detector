@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>AI vs Real Image Detector</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+                Roboto, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at top, #1f3c88 0, #0b1739 55%, #020615 100%);
+            color: #fff;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 900px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            font-size: 2.2rem;
+            letter-spacing: 0.03em;
+        }
+
+        .card {
+            margin: 0 auto;
+            max-width: 600px;
+            background: #113a78;
+            border-radius: 14px;
+            padding: 32px 26px 28px;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            margin-bottom: 18px;
+            font-size: 1.6rem;
+        }
+
+        .file-input-wrapper {
+            margin-bottom: 20px;
+        }
+
+        input[type="file"] {
+            width: 100%;
+            max-width: 480px;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #dfe6f5;
+            background: #fff;
+            color: #333;
+        }
+
+        .btn {
+            margin-top: 8px;
+            padding: 12px 26px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            background: #ff9800;
+            color: #fff;
+            transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+
+        .btn:hover {
+            background: #ffb341;
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        }
+
+        .image-preview {
+            margin: 22px auto 10px;
+            max-width: 320px;
+            max-height: 320px;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.15);
+            display: none;
+        }
+
+        .image-preview img {
+            width: 100%;
+            display: block;
+            object-fit: cover;
+        }
+
+        .result-box {
+            margin-top: 18px;
+            padding: 14px 18px;
+            border-radius: 10px;
+            display: none;
+            text-align: left;
+            font-size: 0.98rem;
+        }
+
+        .result-box.success {
+            background: #2e7d32;
+            border: 1px solid #4caf50;
+        }
+
+        .result-box.error {
+            background: #b71c1c;
+            border: 1px solid #ef5350;
+        }
+
+        .result-title {
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .result-title span {
+            font-weight: 700;
+        }
+
+        .confidence {
+            margin-top: 3px;
+        }
+
+        .small-note {
+            margin-top: 12px;
+            font-size: 0.78rem;
+            opacity: 0.85;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <h1>AI vs Real Image Detector</h1>
+
+        <div class="card">
+            <h2>Upload an Image</h2>
+
+            <div class="file-input-wrapper">
+                <input type="file" id="fileInput" accept="image/*" />
+            </div>
+
+            <button class="btn" onclick="uploadImage()">Detect AI or Real</button>
+
+            <div class="image-preview" id="imagePreview">
+                <img id="previewImg" src="" alt="Preview" />
+            </div>
+
+            <div class="result-box" id="resultBox">
+                <div class="result-title" id="resultText"></div>
+                <div class="confidence" id="confidenceText"></div>
+            </div>
+
+            <div class="small-note">
+                This demo uses a deep learning model to classify images as
+                <b>AI generated</b> or <b>real</b>. Results may not be perfect for every image.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const fileInput = document.getElementById("fileInput");
+        const imagePreview = document.getElementById("imagePreview");
+        const previewImg = document.getElementById("previewImg");
+        const resultBox = document.getElementById("resultBox");
+        const resultText = document.getElementById("resultText");
+        const confidenceText = document.getElementById("confidenceText");
+
+        // Show preview when user selects a file
+        fileInput.addEventListener("change", () => {
+            const file = fileInput.files[0];
+            if (!file) {
+                imagePreview.style.display = "none";
+                previewImg.src = "";
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = e => {
+                previewImg.src = e.target.result;
+                imagePreview.style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function uploadImage() {
+            const file = fileInput.files[0];
+            if (!file) {
+                alert("Please choose an image first.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("file", file);
+
+            // optional: show processing state
+            resultBox.style.display = "block";
+            resultBox.className = "result-box";
+            resultText.innerHTML = "⏳ Analyzing image...";
+            confidenceText.innerHTML = "";
+
+            fetch("/predict", {
+                method: "POST",
+                body: formData
+            })
+                .then(res => res.json())
+                .then(data => {
+                    const pred = (data.prediction || "").toLowerCase();
+                    const conf = data.confidence || 0;
+
+                    let labelText;
+                    if (pred === "fake" || pred === "ai" || pred === "ai generated") {
+                        labelText = "🖼️ Prediction: <span>AI Generated Image</span>";
+                    } else {
+                        labelText = "📷 Prediction: <span>Real Image</span>";
+                    }
+
+                    resultBox.style.display = "block";
+                    resultBox.className = "result-box success";
+                    resultText.innerHTML = labelText;
+                    confidenceText.innerHTML =
+                        "🎯 Confidence: <b>" + (conf * 100).toFixed(2) + "%</b>";
+                })
+                .catch(err => {
+                    console.error(err);
+                    resultBox.style.display = "block";
+                    resultBox.className = "result-box error";
+                    resultText.innerHTML = "⚠️ Error: Could not process image.";
+                    confidenceText.innerHTML = "";
+                });
+        }
+    </script>
+</body>
+</html>
